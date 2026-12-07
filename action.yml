@@ -1,0 +1,38 @@
+name: eval-gate
+description: Fails a pull request only when an eval got worse by more than noise (exact McNemar test on paired pass/fail results)
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  base:
+    description: Results of the run to compare against, JSON lines or a JSON array of {id, pass}
+    required: true
+  head:
+    description: Results of the run being checked, same ids as base
+    required: true
+  alpha:
+    description: Significance level
+    default: "0.05"
+outputs:
+  verdict:
+    description: worse, better, unclear or same
+    value: ${{ steps.gate.outputs.verdict }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    - id: gate
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
+        ALPHA: ${{ inputs.alpha }}
+      run: |
+        set -o pipefail
+        status=0
+        node "$GITHUB_ACTION_PATH/src/cli.ts" "$BASE" "$HEAD" --alpha "$ALPHA" | tee "$RUNNER_TEMP/eval-gate.md" || status=$?
+        verdict=$(sed -n 's/^## eval-gate: //p' "$RUNNER_TEMP/eval-gate.md")
+        echo "verdict=$verdict" >> "$GITHUB_OUTPUT"
+        exit $status

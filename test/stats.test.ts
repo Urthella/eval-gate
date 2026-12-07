@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mcnemar, bootstrap } from "../src/stats.ts";
+import { mcnemar, bootstrap, fewestFlips } from "../src/stats.ts";
+
+// Exact two-sided binomial p from integer arithmetic, independent of the float code.
+function exact(b: number, c: number): number {
+  const n = BigInt(b + c), k = BigInt(Math.min(b, c));
+  let term = 1n, sum = 0n;
+  for (let i = 0n; i <= k; i++) { sum += term; term = (term * (n - i)) / (i + 1n); }
+  return Math.min(1, 2 * Number((sum * 10n ** 40n) / 2n ** n) / 1e40);
+}
 
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-12, `${a} != ${b}`);
 
@@ -14,9 +22,15 @@ test("mcnemar exact matches binom.test", () => {
   close(mcnemar(0, 5), 0.0625); // five disagreements can never reach 0.05
 });
 
-test("mcnemar stays finite on large counts", () => {
-  // 2 * sum(choose(920, 0..400)) / 2^920, computed exactly with BigInt
-  assert.ok(Math.abs(mcnemar(400, 520) / 8.549170923883777e-5 - 1) < 1e-9);
+test("mcnemar matches an exact integer sum, small and large", () => {
+  for (const [b, c] of [[0, 1], [3, 7], [4, 12], [10, 20], [17, 40], [400, 520], [1000, 1080]]) {
+    const want = exact(b, c);
+    assert.ok(Math.abs(mcnemar(b, c) - want) <= 1e-9 * want, `${b}/${c}: ${mcnemar(b, c)} != ${want}`);
+  }
+});
+
+test("fewest flips that can reach alpha", () => {
+  assert.deepEqual([0.1, 0.05, 0.01].map(fewestFlips), [5, 6, 8]);
 });
 
 test("bootstrap of identical runs is a zero interval", () => {

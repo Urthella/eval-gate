@@ -11,6 +11,13 @@ export function mcnemar(b: number, c: number): number {
   return Math.min(1, 2 * tail);
 }
 
+/** The fewest flips, all one way, that can give p < alpha. Fewer can never be significant. */
+export function fewestFlips(alpha: number): number {
+  let n = 1;
+  while (mcnemar(0, n) >= alpha) n++;
+  return n;
+}
+
 /** Paired bootstrap of head's pass rate minus base's, with a 95% percentile interval. */
 export function bootstrap(pairs: [base: boolean, head: boolean][], rounds: number, seed: number) {
   const n = pairs.length;

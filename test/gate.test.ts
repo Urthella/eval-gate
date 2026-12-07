@@ -44,4 +44,7 @@ test("duplicate ids and bad rows are errors, with the line", () => {
   assert.throws(() => compare("{nope", run({ a: true })), /base line 1: not JSON/);
   assert.throws(() => compare("", ""), /no rows/);
   assert.throws(() => compare("[{", run({ a: true })), /base: not a JSON array/);
+  assert.throws(() => compare("\n\n" + run({ a: true }) + "\n{bad", run({ a: true })), /base line 4: not JSON/);
+  assert.throws(() => compare('[{"id":"a","pass":true},{"id":"b"}]', run({ a: true })), /base item 2: pass must be/);
+  assert.equal(compare("﻿" + run({ a: true }), run({ a: true })).verdict, "same");
 });

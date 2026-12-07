@@ -4,8 +4,10 @@ export type Verdict = "worse" | "better" | "unclear" | "same";
 
 /** Reads one run: JSON lines or a JSON array of {id, pass}. */
 function read(text: string, name: string): Map<string, boolean> {
-  const t = text.trim();
-  const rows: [unknown, number][] = t.startsWith("[")
+  const t = text.replace(/^﻿/, "");
+  const array = t.trimStart().startsWith("[");
+  const where = array ? "item" : "line";
+  const rows: [unknown, number][] = array
     ? parseArray(t, name).map((r, i) => [r, i + 1])
     : t.split(/\r?\n/).flatMap((line, i) => {
         if (!line.trim()) return [];
@@ -18,9 +20,9 @@ function read(text: string, name: string): Map<string, boolean> {
   const out = new Map<string, boolean>();
   for (const [row, line] of rows) {
     const { id, pass } = (row ?? {}) as { id?: unknown; pass?: unknown };
-    if (typeof id !== "string" && typeof id !== "number") throw new Error(`${name} line ${line}: id must be a string or number`);
-    if (typeof pass !== "boolean") throw new Error(`${name} line ${line}: pass must be true or false`);
-    if (out.has(String(id))) throw new Error(`${name} line ${line}: duplicate id ${JSON.stringify(String(id))}`);
+    if (typeof id !== "string" && typeof id !== "number") throw new Error(`${name} ${where} ${line}: id must be a string or number`);
+    if (typeof pass !== "boolean") throw new Error(`${name} ${where} ${line}: pass must be true or false`);
+    if (out.has(String(id))) throw new Error(`${name} ${where} ${line}: duplicate id ${JSON.stringify(String(id))}`);
     out.set(String(id), pass);
   }
   if (!out.size) throw new Error(`${name}: no rows`);

@@ -18,7 +18,7 @@ Head minus base: 0.0 points, 95% bootstrap interval −10.0 to 10.0.
 The difference can't be told from noise. At alpha 0.05 it takes at least 6 changed answers, all one way, to tell.
 ```
 
-It has no dependencies and no Python: one TypeScript file run by Node 24.
+It has no dependencies and no Python: three small TypeScript files run by Node 24.
 
 ## Use it
 
@@ -36,7 +36,10 @@ Or on the command line: `node src/cli.ts base.jsonl head.jsonl [--alpha 0.05]`
 
 Each run is JSON lines (or a JSON array) of `{"id": "q01", "pass": true}`. Both runs must have the same
 ids; a missing or duplicated id stops the check and names it, because a comparison over different
-questions would mean nothing.
+questions would mean nothing. Ids are compared as text, so `1` and `"1"` are the same question.
+
+The action installs Node 24 with `actions/setup-node`, so later steps in the same job run on it too.
+Put the gate in its own job if that matters.
 
 | Verdict | Exit | When |
 |---|---|---|
@@ -44,7 +47,7 @@ questions would mean nothing.
 | `better` | 0 | more gained than lost, and p < alpha |
 | `unclear` | 0 | answers changed, but not enough to tell from chance |
 | `same` | 0 | no answer changed |
-| | 2 | the input was wrong; the message says how |
+| (empty) | 2 | the input was wrong; the message says how |
 
 The report goes to stdout and the job summary; the action also sets `verdict` as an output.
 
@@ -73,8 +76,9 @@ gate should say that, instead of failing a branch or praising it over one questi
 - **It doesn't see run-to-run noise.** If the model isn't deterministic, the same commit can flip answers
   against itself. Run `main` twice and compare it with itself: anything but `same` is noise you have in
   every comparison.
-- **One test, one alpha.** If you gate on ten evals at 0.05, one of them fails by chance about four
-  times in ten. Lower the alpha or combine the evals.
+- **One test, one alpha.** A false `worse` on one eval is at most about 2.5% at alpha 0.05 (the test is
+  two-sided and only one side fails). Gate on ten evals and one of them fails by chance up to about
+  two times in ten. Lower the alpha or combine the evals.
 - **The verdict follows McNemar, not the interval.** The interval says how big the change might be; it
   can miss zero while McNemar stays above alpha, and the verdict is then `unclear`.
 
@@ -84,12 +88,12 @@ The same idea exists in Python: [evalsig](https://github.com/vtensor/evalsig) (p
 bootstrap and McNemar, with a CI gate), [llmci](https://pypi.org/project/llmci/),
 [cigate](https://pypi.org/project/cigate/) and [EvalFlow](https://github.com/Daeryss/evalflow). Use one
 of those if you want more tests or already have Python in the job. eval-gate is the small version for
-a JavaScript repo: one test, one file, nothing to install.
+a JavaScript repo: one test and nothing to install in the job but Node.
 
 ## Checked
 
-The p-values are tested against R's `binom.test` and an exact BigInt sum; the bootstrap is seeded, so
-the same input gives the same interval. CI runs the tests, then the action itself on the examples:
+The p-values are tested against an exact binomial sum done in integer (BigInt) arithmetic, from 1 flip
+up to 2,080; the bootstrap is seeded, so the same input gives the same interval. CI runs the tests, then the action itself on the examples:
 noise passes and the regression fails.
 
 ```sh
